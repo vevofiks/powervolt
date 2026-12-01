@@ -13,6 +13,7 @@ import {
   HiOutlineCheckCircle,
   HiOutlineOfficeBuilding,
   HiOutlineInboxIn,
+  HiOutlineReceiptRefund,
 } from 'react-icons/hi';
 
 /**
@@ -21,6 +22,7 @@ import {
 export const NAV_ITEMS = [
   { label: 'Dashboard', path: '/admin', icon: HiOutlineHome },
   { label: 'Sales Invoice', path: '/admin/sales-invoice', icon: HiOutlineDocumentText },
+  { label: 'Credit Notes', path: '/admin/credit-notes', icon: HiOutlineReceiptRefund },
   { label: 'Service Invoice', path: '/admin/service-invoice', icon: HiOutlineDocumentText },
   { label: 'Customers', path: '/admin/customers', icon: HiOutlineUserGroup },
   { label: 'Purchase Bills', path: '/admin/purchase-bills', icon: HiOutlineInboxIn },

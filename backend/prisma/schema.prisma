@@ -29,6 +29,7 @@ model Product {
   stockHistory      StockHistory[]
   salesInvoiceItems SalesInvoiceItem[]
   purchaseBillItems PurchaseBillItem[]
+  creditNoteItems   CreditNoteItem[]
 
   @@index([productName])
   @@index([category])
@@ -71,6 +72,7 @@ model Customer {
 
   salesInvoices   SalesInvoice[]
   serviceInvoices ServiceInvoice[]
+  creditNotes     CreditNote[]
   workSites       WorkSite[]
 
   @@index([name])
@@ -108,6 +110,7 @@ model SalesInvoice {
   invoiceCategory  String @default("PRODUCT")  // PRODUCT, SERVICE
 
   items SalesInvoiceItem[]
+  creditNotes CreditNote[]
 
   notes     String?
   createdAt DateTime @default(now())
@@ -140,6 +143,73 @@ model SalesInvoiceItem {
   updatedAt DateTime @updatedAt
 
   @@index([invoiceId])
+  @@index([productId])
+}
+
+model CreditNote {
+  id           String   @id @default(uuid())
+  creditNoteNo String   @unique
+  date         DateTime @default(now())
+  invoiceType  String   @default("NON_GST") // GST, NON_GST
+
+  salesInvoiceId String?
+  salesInvoice   SalesInvoice? @relation(fields: [salesInvoiceId], references: [id], onDelete: SetNull)
+
+  customerId        String?
+  customer          Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customerName      String?
+  customerPhone     String?
+  customerGstNumber String?
+  customerAddress1  String?
+  customerAddress2  String?
+  customerCity      String?
+  customerState     String?
+  customerPincode   String?
+
+  subtotal    Float @default(0)
+  discount    Float @default(0)
+  taxAmount   Float @default(0)
+  totalAmount Float @default(0)
+
+  accountId String
+  account   Account @relation(fields: [accountId], references: [id])
+
+  paymentStatus String  @default("REFUNDED") // REFUNDED, PENDING, ADJUSTED
+  reason        String? // Goods Return, Damaged, Price Correction, etc.
+  notes         String?
+
+  items CreditNoteItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([creditNoteNo])
+  @@index([date])
+  @@index([customerId])
+  @@index([salesInvoiceId])
+}
+
+model CreditNoteItem {
+  id           String     @id @default(uuid())
+  creditNoteId String
+  creditNote   CreditNote @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
+
+  productId   String?
+  product     Product? @relation(fields: [productId], references: [id])
+  productName String // Snapshot
+  hsnCode     String? // Snapshot
+
+  qty           Float
+  rate          Float
+  purchasePrice Float  @default(0)
+  gstPercent    Float  @default(0)
+  amount        Float
+  itemType      String @default("PRODUCT") // PRODUCT or SERVICE
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([creditNoteId])
   @@index([productId])
 }
 
@@ -279,6 +349,7 @@ model Account {
   salesInvoices      SalesInvoice[]
   purchaseBills      PurchaseBill[]
   serviceInvoices    ServiceInvoice[]
+  creditNotes        CreditNote[]
   expenses           Expense[]
   salaries           SalaryPayment[]
 

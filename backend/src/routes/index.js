@@ -9,6 +9,7 @@ router.use('/db', require('./db.routes'));
 // ─── Protected Business Routes ────────────────────────────────
 router.use('/dashboard', authMiddleware, require('./dashboard.routes'));
 router.use('/sales-invoices', authMiddleware, require('./salesInvoice.routes'));
+router.use('/credit-notes', authMiddleware, require('./creditNote.routes'));
 router.use('/service-invoices', authMiddleware, require('./serviceInvoice.routes'));
 router.use('/customers', authMiddleware, require('./customer.routes'));
 router.use('/products', authMiddleware, require('./product.routes'));

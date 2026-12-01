@@ -66,6 +66,12 @@ const VARIANT_CONFIG = {
     codeLabel: 'SKU',
     showCodeColumn: true,
   },
+  creditNote: {
+    watermark: 'CREDIT NOTE',
+    partyLabel: 'CREDITED TO',
+    codeLabel: 'HSN Code',
+    showCodeColumn: true,
+  },
 };
 
 export default function InvoicePrint({ invoice, variant = 'sales' }) {
@@ -94,7 +100,9 @@ export default function InvoicePrint({ invoice, variant = 'sales' }) {
   const discount = Number(invoice.discount || 0);
   const totalAmount = Number(invoice.totalAmount || 0);
 
-  const invoiceTitle = variant === 'purchase'
+  const invoiceTitle = variant === 'creditNote'
+    ? 'CREDIT NOTE'
+    : variant === 'purchase'
     ? 'PURCHASE BILL'
     : (isGst ? 'TAX INVOICE' : 'INVOICE');
   const categoryColor = '#16a34a';
@@ -144,8 +152,8 @@ export default function InvoicePrint({ invoice, variant = 'sales' }) {
             <table className="invoice-meta-table">
               <tbody>
                 <tr>
-                  <td className="meta-label">{variant === 'purchase' ? 'Bill No' : 'Invoice #'}</td>
-                  <td className="meta-value">{invoice.invoiceNo}</td>
+                  <td className="meta-label">{variant === 'purchase' ? 'Bill No' : variant === 'creditNote' ? 'Credit Note #' : 'Invoice #'}</td>
+                  <td className="meta-value">{invoice.creditNoteNo || invoice.invoiceNo}</td>
                 </tr>
                 <tr>
                   <td className="meta-label">Date</td>
