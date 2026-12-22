@@ -85,7 +85,8 @@
       {
         "provider": "github",
         "owner": "vevofiks",
-        "repo": "powervolt"
+        "repo": "powervolt",
+        "releaseType": "release"
       }
     ]
   }
