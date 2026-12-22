@@ -98,18 +98,29 @@ const startDbKeepAlive = (intervalMs = 210000) => {
     clearInterval(dbKeepAliveInterval);
   }
 
-  // Initial ping on start
-  pingDatabase().then(res => {
-    if (res.success) {
-      console.log(`💚 Neon DB Keep-Alive initialized (pinged in ${res.durationMs}ms)`);
+  const runIfCloud = async (isInitial = false) => {
+    const state = typeof prisma.__getDbState === 'function' ? await prisma.__getDbState() : { mode: 'cloud' };
+    if (state.mode === 'local' || (state.mode === 'auto' && !state.hasCloudUrl)) {
+      if (isInitial) {
+        await pingDatabase();
+      }
+      return;
     }
-  });
-
-  dbKeepAliveInterval = setInterval(async () => {
     const res = await pingDatabase();
     if (res.success) {
-      console.log(`[${new Date().toLocaleTimeString()}] 💚 Neon DB Keep-Alive ping OK (${res.durationMs}ms)`);
+      if (isInitial) {
+        console.log(`💚 Neon DB Keep-Alive initialized (pinged in ${res.durationMs}ms)`);
+      } else {
+        console.log(`[${new Date().toLocaleTimeString()}] 💚 Neon DB Keep-Alive ping OK (${res.durationMs}ms)`);
+      }
     }
+  };
+
+  // Initial ping on start
+  runIfCloud(true);
+
+  dbKeepAliveInterval = setInterval(() => {
+    runIfCloud(false);
   }, intervalMs);
 
   if (dbKeepAliveInterval.unref) {

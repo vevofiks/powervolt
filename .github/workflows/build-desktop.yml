@@ -1,0 +1,75 @@
+name: Build Power Volt Desktop App
+
+on:
+  push:
+    branches:
+      - desktop
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish installer to GitHub Releases (for in-app auto-update)'
+        required: false
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Generate Prisma clients (PostgreSQL + SQLite)
+        working-directory: backend
+        run: npm run prisma:generate:all
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Build Windows installer (.exe) and publish release on tag/dispatch
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ("${{ github.ref }}" -like "refs/tags/v*" -or ("${{ github.event_name }}" -eq "workflow_dispatch" -and "${{ inputs.publish_release }}" -eq "true")) {
+            npx electron-builder --win --publish always
+          } else {
+            npx electron-builder --win --publish never
+          }
+
+      - name: Upload Windows Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PowerVolt-Windows-Installer
+          path: |
+            desktop/release/PowerVolt-Setup-*.exe
+            desktop/release/PowerVolt-Setup-*.exe.blockmap
+            desktop/release/latest.yml
+          retention-days: 30

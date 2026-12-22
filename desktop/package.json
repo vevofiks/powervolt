@@ -1,0 +1,92 @@
+{
+  "name": "powervolt-desktop",
+  "version": "1.0.0",
+  "description": "Power Volt Business Management Desktop Software",
+  "main": "main.js",
+  "private": true,
+  "author": "Power Volt",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "build:frontend": "npm --prefix ../frontend run build",
+    "build:prisma": "npm --prefix ../backend run prisma:generate:all",
+    "dist:win": "npm run build:frontend && npm run build:prisma && electron-builder --win",
+    "dist:dir": "npm run build:frontend && npm run build:prisma && electron-builder --win --dir"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.powervolt.desktop",
+    "productName": "Power Volt",
+    "copyright": "Copyright © 2026 Power Volt",
+    "compression": "maximum",
+    "electronLanguages": [
+      "en-US"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "afterPack": "./scripts/after-pack.js",
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../frontend/dist",
+        "to": "frontend-dist",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../backend",
+        "to": "backend",
+        "filter": [
+          "**/*",
+          "!.env",
+          "!test-db.js",
+          "!ecosystem.config.js",
+          "!data/**",
+          "!prisma/*.db",
+          "!prisma/*.db-journal"
+        ]
+      }
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.png",
+      "artifactName": "PowerVolt-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Power Volt",
+      "runAfterFinish": true
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "vevofiks",
+        "repo": "powervolt"
+      }
+    ]
+  }
+}

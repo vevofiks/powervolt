@@ -1,7 +1,8 @@
+const path = require('path');
+const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
-const morgan = require('morgan');
 require('dotenv').config();
 
 const routes = require('./routes');
@@ -28,6 +29,7 @@ const envOrigins = [
 
 const allowedOrigins = [
   'https://powervolt-lilac.vercel.app',
+  'https://powervolt-eight.vercel.app',
   'http://localhost:5173',
   'http://localhost:5174',
   'http://localhost:3000',
@@ -54,6 +56,7 @@ const corsOptions = {
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   credentials: true,
+  maxAge: 86400,
   optionsSuccessStatus: 200, // some legacy browsers choke on 204
 };
 
@@ -72,6 +75,7 @@ app.options('*', cors(corsOptions));
 app.use(
   helmet({
     crossOriginResourcePolicy: false,
+    ...(process.env.SERVE_FRONTEND === 'true' ? { contentSecurityPolicy: false } : {}),
   })
 );
 
@@ -98,8 +102,8 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '15mb' }));
+app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
 // ─────────────────────────────────────────────────────────────
 // API Routes
@@ -108,6 +112,9 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/api', routes);
 
 const { startDbKeepAlive, initKeepAlive } = require('./utils/dbKeepAlive');
+const prisma = require('./models/prisma');
+const { ensureDailyAutoBackup } = require('./utils/backupManager');
+const { isDesktopMode } = require('./utils/dbConfig');
 
 // ─────────────────────────────────────────────────────────────
 // Health Check
@@ -141,6 +148,23 @@ app.use((err, req, res, next) => {
 });
 
 // ─────────────────────────────────────────────────────────────
+// Desktop Static Frontend Serving (when bundled in Electron)
+// ─────────────────────────────────────────────────────────────
+
+if (process.env.SERVE_FRONTEND === 'true' && process.env.FRONTEND_DIST_PATH) {
+  const distPath = path.resolve(process.env.FRONTEND_DIST_PATH);
+  if (fs.existsSync(distPath)) {
+    app.use(express.static(distPath));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api') || req.path === '/health') {
+        return next();
+      }
+      return res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
 // Global Error Handler
 // ─────────────────────────────────────────────────────────────
 
@@ -150,16 +174,38 @@ app.use(errorHandler);
 // Start Server
 // ─────────────────────────────────────────────────────────────
 
-app.listen(PORT, () => {
-  console.log(`[SERVER] Backend started`);
-  console.log(`[SERVER] Port: ${PORT}`);
+const startServer = (port = PORT, host) => {
+  return new Promise((resolve) => {
+    const onListen = (serverInstance) => {
+      const addr = serverInstance.address();
+      const boundPort = typeof addr === 'object' && addr ? addr.port : port;
+      console.log(`[SERVER] Backend started`);
+      console.log(`[SERVER] Port: ${boundPort}`);
 
-  // Start automatic Neon DB keep-alive ping every 3.5 minutes
-  startDbKeepAlive();
+      startDbKeepAlive();
+      const keepAlive = initKeepAlive();
+      console.log(`[SERVER] Keep-alive: ${keepAlive.enabled ? 'enabled' : 'disabled'}`);
 
-  // Initialize optional backend self-ping keep-alive mechanism
-  const keepAlive = initKeepAlive();
-  console.log(`[SERVER] Keep-alive: ${keepAlive.enabled ? 'enabled' : 'disabled'}`);
-});
+      if (isDesktopMode()) {
+        if (typeof prisma.__startAutoSyncWorker === 'function') {
+          prisma.__startAutoSyncWorker(30000);
+        }
+        setTimeout(() => {
+          ensureDailyAutoBackup().catch(() => {});
+        }, 5000);
+      }
+      resolve({ server: serverInstance, port: boundPort });
+    };
 
+    const serverInstance = host
+      ? app.listen(port, host, () => onListen(serverInstance))
+      : app.listen(port, () => onListen(serverInstance));
+  });
+};
+
+if (process.env.POWERVOLT_NO_AUTOSTART !== 'true') {
+  startServer(PORT);
+}
+
+app.startServer = startServer;
 module.exports = app;

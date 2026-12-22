@@ -1,8 +1,10 @@
 import axios from 'axios';
 
+const isDesktopApp = typeof window !== 'undefined' && Boolean(window.powervoltDesktop?.isDesktop);
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
-  timeout: 15000,
+  baseURL: isDesktopApp ? '/api' : (import.meta.env.VITE_API_URL || 'http://localhost:5000/api'),
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },
