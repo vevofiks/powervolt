@@ -42,12 +42,16 @@ const corsOptions = {
     if (!origin) return callback(null, true);
 
     let isVercelDomain = false;
+    let isDesktopLocalOrigin = false;
     try {
       const parsed = new URL(origin);
       isVercelDomain = parsed.hostname.endsWith('.vercel.app') || parsed.hostname === 'vercel.app';
+      if (process.env.POWERVOLT_DESKTOP === 'true') {
+        isDesktopLocalOrigin = parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
+      }
     } catch (_) {}
 
-    if (allowedOrigins.includes(origin) || isVercelDomain || process.env.NODE_ENV !== 'production') {
+    if (allowedOrigins.includes(origin) || isVercelDomain || isDesktopLocalOrigin || process.env.NODE_ENV !== 'production') {
       return callback(null, true);
     }
 
