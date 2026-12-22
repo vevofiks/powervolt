@@ -1,5 +1,4 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const prisma = require('../models/prisma');
 const ApiError = require('../utils/ApiError');
 
 class ServiceInvoiceService {

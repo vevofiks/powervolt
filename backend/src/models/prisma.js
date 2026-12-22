@@ -154,6 +154,7 @@ const deserializePayload = (json) =>
 
 const checkCloudReachable = async (forceCheck = false) => {
   if (!isDesktopMode()) return true;
+  runtime.config = loadConfig();
   if (runtime.config.mode === 'local') return false;
   if (!runtime.config.cloudUrl) return false;
 
@@ -166,7 +167,7 @@ const checkCloudReachable = async (forceCheck = false) => {
     const cloud = getCloudClient();
     await Promise.race([
       cloud.$queryRaw`SELECT 1`,
-      new Promise((_, reject) => setTimeout(() => reject(new Error('Cloud DB ping timeout (ETIMEDOUT)')), 3500)),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Cloud DB ping timeout (ETIMEDOUT)')), 10000)),
     ]);
     runtime.cloudOnline = true;
     runtime.lastCloudError = null;
@@ -852,13 +853,15 @@ const syncDatabases = async (direction = 'local-to-cloud') => {
     countInserted('workerDeductions');
   }
 
+  const stripFk = (arr = [], fk) => arr.map(({ [fk]: _removed, ...rest }) => rest);
+
   for (const row of await source.salesInvoice.findMany({ include: { items: true } })) {
     const exists = await target.salesInvoice.findUnique({ where: { id: row.id }, select: { id: true } });
     if (exists) { stats.skipped += 1; continue; }
     const { items, ...header } = row;
     const invoiceNo = await makeUniqueValue(target.salesInvoice, 'invoiceNo', header.invoiceNo, suffixTag);
     if (invoiceNo !== header.invoiceNo) stats.renamedConflicts += 1;
-    await target.salesInvoice.create({ data: { ...header, invoiceNo, items: { create: items } } });
+    await target.salesInvoice.create({ data: { ...header, invoiceNo, items: { create: stripFk(items, 'invoiceId') } } });
     countInserted('salesInvoices');
   }
 
@@ -868,7 +871,7 @@ const syncDatabases = async (direction = 'local-to-cloud') => {
     const { items, ...header } = row;
     const billNo = await makeUniqueValue(target.purchaseBill, 'billNo', header.billNo, suffixTag);
     if (billNo !== header.billNo) stats.renamedConflicts += 1;
-    await target.purchaseBill.create({ data: { ...header, billNo, items: { create: items } } });
+    await target.purchaseBill.create({ data: { ...header, billNo, items: { create: stripFk(items, 'billId') } } });
     countInserted('purchaseBills');
   }
 
@@ -878,7 +881,7 @@ const syncDatabases = async (direction = 'local-to-cloud') => {
     const { items, ...header } = row;
     const invoiceNo = await makeUniqueValue(target.serviceInvoice, 'invoiceNo', header.invoiceNo, suffixTag);
     if (invoiceNo !== header.invoiceNo) stats.renamedConflicts += 1;
-    await target.serviceInvoice.create({ data: { ...header, invoiceNo, items: { create: items } } });
+    await target.serviceInvoice.create({ data: { ...header, invoiceNo, items: { create: stripFk(items, 'serviceInvoiceId') } } });
     countInserted('serviceInvoices');
   }
 
@@ -888,7 +891,7 @@ const syncDatabases = async (direction = 'local-to-cloud') => {
     const { items, ...header } = row;
     const creditNoteNo = await makeUniqueValue(target.creditNote, 'creditNoteNo', header.creditNoteNo, suffixTag);
     if (creditNoteNo !== header.creditNoteNo) stats.renamedConflicts += 1;
-    await target.creditNote.create({ data: { ...header, creditNoteNo, items: { create: items } } });
+    await target.creditNote.create({ data: { ...header, creditNoteNo, items: { create: stripFk(items, 'creditNoteId') } } });
     countInserted('creditNotes');
   }
 
@@ -896,7 +899,7 @@ const syncDatabases = async (direction = 'local-to-cloud') => {
     const exists = await target.expense.findUnique({ where: { id: row.id }, select: { id: true } });
     if (exists) { stats.skipped += 1; continue; }
     const { items, ...header } = row;
-    await target.expense.create({ data: { ...header, items: { create: items } } });
+    await target.expense.create({ data: { ...header, items: { create: stripFk(items, 'expenseId') } } });
     countInserted('expenses');
   }
 

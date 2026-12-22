@@ -208,13 +208,15 @@ const restoreBackup = async (backupPayload) => {
   }
 
   // 6. Invoices, Bills, Credit Notes, Expenses
+  const stripFk = (arr = [], fk) => arr.map(({ [fk]: _removed, ...rest }) => rest);
+
   for (const row of data.salesInvoices || []) {
     const exists = await prisma.salesInvoice.findUnique({ where: { id: row.id }, select: { id: true } });
     if (exists) { stats.skipped += 1; continue; }
     const { items = [], ...header } = row;
     const invoiceNo = await ensureUniqueField('salesInvoice', 'invoiceNo', header.invoiceNo);
     if (invoiceNo !== header.invoiceNo) stats.renamedConflicts += 1;
-    await prisma.salesInvoice.create({ data: { ...header, invoiceNo, items: { create: items } } });
+    await prisma.salesInvoice.create({ data: { ...header, invoiceNo, items: { create: stripFk(items, 'invoiceId') } } });
     count('salesInvoices');
   }
 
@@ -224,7 +226,7 @@ const restoreBackup = async (backupPayload) => {
     const { items = [], ...header } = row;
     const billNo = await ensureUniqueField('purchaseBill', 'billNo', header.billNo);
     if (billNo !== header.billNo) stats.renamedConflicts += 1;
-    await prisma.purchaseBill.create({ data: { ...header, billNo, items: { create: items } } });
+    await prisma.purchaseBill.create({ data: { ...header, billNo, items: { create: stripFk(items, 'billId') } } });
     count('purchaseBills');
   }
 
@@ -234,7 +236,7 @@ const restoreBackup = async (backupPayload) => {
     const { items = [], ...header } = row;
     const invoiceNo = await ensureUniqueField('serviceInvoice', 'invoiceNo', header.invoiceNo);
     if (invoiceNo !== header.invoiceNo) stats.renamedConflicts += 1;
-    await prisma.serviceInvoice.create({ data: { ...header, invoiceNo, items: { create: items } } });
+    await prisma.serviceInvoice.create({ data: { ...header, invoiceNo, items: { create: stripFk(items, 'serviceInvoiceId') } } });
     count('serviceInvoices');
   }
 
@@ -244,7 +246,7 @@ const restoreBackup = async (backupPayload) => {
     const { items = [], ...header } = row;
     const creditNoteNo = await ensureUniqueField('creditNote', 'creditNoteNo', header.creditNoteNo);
     if (creditNoteNo !== header.creditNoteNo) stats.renamedConflicts += 1;
-    await prisma.creditNote.create({ data: { ...header, creditNoteNo, items: { create: items } } });
+    await prisma.creditNote.create({ data: { ...header, creditNoteNo, items: { create: stripFk(items, 'creditNoteId') } } });
     count('creditNotes');
   }
 
@@ -252,7 +254,7 @@ const restoreBackup = async (backupPayload) => {
     const exists = await prisma.expense.findUnique({ where: { id: row.id }, select: { id: true } });
     if (exists) { stats.skipped += 1; continue; }
     const { items = [], ...header } = row;
-    await prisma.expense.create({ data: { ...header, items: { create: items } } });
+    await prisma.expense.create({ data: { ...header, items: { create: stripFk(items, 'expenseId') } } });
     count('expenses');
   }
 
