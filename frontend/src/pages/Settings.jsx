@@ -366,14 +366,24 @@ export default function Settings() {
                   ) : (
                     <Button
                       type="button"
-                      variant="secondary"
+                      variant="primary"
                       onClick={handleCheckUpdates}
                       loading={updateState?.status === 'checking' || updateState?.status === 'downloading'}
                       icon={HiOutlineRefresh}
                     >
-                      Check for Updates
+                      {updateState?.status === 'downloading'
+                        ? `Downloading (${updateState.percent || 0}%)...`
+                        : 'Check & Install Updates'}
                     </Button>
                   )}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => window.open('https://github.com/vevofiks/powervolt/releases/latest', '_blank')}
+                    icon={HiOutlineDownload}
+                  >
+                    Download Latest (.exe)
+                  </Button>
                 </div>
               </div>
             </Card>

@@ -68,7 +68,7 @@ const startBundledBackend = async () => {
 };
 
 const setupAutoUpdater = () => {
-  autoUpdater.autoDownload = false;
+  autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
 
   autoUpdater.on('checking-for-update', () => {
@@ -77,10 +77,10 @@ const setupAutoUpdater = () => {
 
   autoUpdater.on('update-available', (info) => {
     emitUpdateState({
-      status: 'available',
+      status: 'downloading',
       availableVersion: info?.version || 'new version',
       percent: 0,
-      message: `Version ${info?.version || ''} is available.`,
+      message: `Downloading version ${info?.version || ''}...`,
     });
   });
 
