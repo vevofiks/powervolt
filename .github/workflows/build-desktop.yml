@@ -33,6 +33,12 @@ jobs:
         with:
           node-version: 22
 
+      - name: Read desktop version
+        id: meta
+        run: |
+          $v = (Get-Content desktop/package.json | ConvertFrom-Json).version
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - name: Install backend dependencies
         working-directory: backend
         run: npm ci
@@ -53,16 +59,22 @@ jobs:
         working-directory: desktop
         run: npm ci
 
-      - name: Build Windows installer (.exe) and publish release on tag/dispatch
+      - name: Build Windows installer (.exe)
         working-directory: desktop
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if ("${{ github.ref }}" -like "refs/tags/v*" -or ("${{ github.event_name }}" -eq "workflow_dispatch" -and "${{ inputs.publish_release }}" -eq "true")) {
-            npx electron-builder --win --publish always
-          } else {
-            npx electron-builder --win --publish never
-          }
+        run: npx electron-builder --win --publish never
+
+      - name: Publish Single GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == 'true')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.meta.outputs.version }}
+          name: Power Volt v${{ steps.meta.outputs.version }}
+          draft: false
+          prerelease: false
+          files: |
+            desktop/release/PowerVolt-Setup-*.exe
+            desktop/release/PowerVolt-Setup-*.exe.blockmap
+            desktop/release/latest.yml
 
       - name: Upload Windows Installer Artifact
         uses: actions/upload-artifact@v4
