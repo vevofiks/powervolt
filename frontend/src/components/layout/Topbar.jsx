@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   HiOutlineMenu,
@@ -7,33 +7,53 @@ import {
   HiOutlineDesktopComputer,
   HiOutlineDownload,
   HiOutlineRefresh,
+  HiOutlineExclamation,
+  HiOutlineCheckCircle,
 } from 'react-icons/hi';
 import toast from 'react-hot-toast';
 import SearchBar from '../ui/SearchBar';
 import { dbApi } from '../../api/db';
+import { productApi } from '../../api/products';
 import './Topbar.css';
 
 export default function Topbar({ onMenuClick }) {
   const navigate = useNavigate();
   const [dbState, setDbState] = useState(null);
   const [updateState, setUpdateState] = useState(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [lowStockItems, setLowStockItems] = useState([]);
+  const [loadingNotif, setLoadingNotif] = useState(false);
+  const notifRef = useRef(null);
 
   const desktopBridge = typeof window !== 'undefined' ? window.powervoltDesktop : null;
 
-  useEffect(() => {
-    const fetchDbConfig = () => {
-      dbApi.getConfig()
-        .then((res) => {
-          if (res?.data) setDbState(res.data);
-        })
-        .catch(() => {});
-    };
+  const fetchDbConfig = useCallback(() => {
+    dbApi.getConfig()
+      .then((res) => {
+        if (res?.data) setDbState(res.data);
+      })
+      .catch(() => {});
+  }, []);
 
+  const fetchNotifications = useCallback(async () => {
+    setLoadingNotif(true);
+    try {
+      const res = await productApi.getLowStock();
+      setLowStockItems(Array.isArray(res?.data) ? res.data : []);
+    } catch {
+      // ignore background error
+    } finally {
+      setLoadingNotif(false);
+    }
+  }, []);
+
+  useEffect(() => {
     fetchDbConfig();
+    fetchNotifications();
     if (!desktopBridge?.isDesktop) return;
     const timer = setInterval(fetchDbConfig, 20000);
     return () => clearInterval(timer);
-  }, [desktopBridge]);
+  }, [desktopBridge, fetchDbConfig, fetchNotifications]);
 
   useEffect(() => {
     if (!desktopBridge?.isDesktop) return;
@@ -45,6 +65,23 @@ export default function Topbar({ onMenuClick }) {
       if (typeof unsubscribe === 'function') unsubscribe();
     };
   }, [desktopBridge]);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotifOpen(false);
+      }
+    };
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') setNotifOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
 
   const handleDownloadUpdate = async () => {
     if (!desktopBridge) return;
@@ -60,6 +97,22 @@ export default function Topbar({ onMenuClick }) {
   const handleInstallUpdate = () => {
     if (!desktopBridge) return;
     desktopBridge.installUpdate();
+  };
+
+  const hasUpdateAlert = desktopBridge?.isDesktop && (
+    updateState?.status === 'available' || updateState?.status === 'downloaded'
+  );
+  const pendingSyncCount = dbState?.pendingSyncCount || 0;
+  const hasSyncAlert = pendingSyncCount > 0;
+  const totalNotifications = lowStockItems.length + (hasUpdateAlert ? 1 : 0) + (hasSyncAlert ? 1 : 0);
+
+  const toggleNotif = () => {
+    const next = !notifOpen;
+    setNotifOpen(next);
+    if (next) {
+      fetchNotifications();
+      fetchDbConfig();
+    }
   };
 
   const renderDbBadge = () => {
@@ -143,10 +196,138 @@ export default function Topbar({ onMenuClick }) {
 
         {renderDbBadge()}
 
-        <button className="topbar__icon-btn" aria-label="Notifications" id="btn-notifications">
-          <HiOutlineBell />
-          <span className="topbar__badge">3</span>
-        </button>
+        <div className="topbar__notif-wrap" ref={notifRef}>
+          <button
+            type="button"
+            className={`topbar__icon-btn ${notifOpen ? 'topbar__icon-btn--active' : ''}`}
+            aria-label="Notifications"
+            aria-expanded={notifOpen}
+            id="btn-notifications"
+            onClick={toggleNotif}
+          >
+            <HiOutlineBell />
+            {totalNotifications > 0 && (
+              <span className="topbar__badge">{totalNotifications > 99 ? '99+' : totalNotifications}</span>
+            )}
+          </button>
+
+          {notifOpen && (
+            <div className="topbar__notif-dropdown" role="menu">
+              <div className="topbar__notif-header">
+                <span>Notifications</span>
+                <button
+                  type="button"
+                  className="topbar__notif-refresh"
+                  onClick={() => { fetchNotifications(); fetchDbConfig(); }}
+                  title="Refresh notifications"
+                >
+                  <HiOutlineRefresh size={14} />
+                </button>
+              </div>
+
+              <div className="topbar__notif-list">
+                {hasUpdateAlert && (
+                  <button
+                    type="button"
+                    className="topbar__notif-item"
+                    onClick={() => {
+                      setNotifOpen(false);
+                      if (updateState?.status === 'downloaded') {
+                        handleInstallUpdate();
+                      } else {
+                        navigate('/admin/settings');
+                      }
+                    }}
+                  >
+                    <span className="topbar__notif-icon topbar__notif-icon--success">
+                      <HiOutlineDownload size={16} />
+                    </span>
+                    <div className="topbar__notif-content">
+                      <div className="topbar__notif-title">
+                        {updateState?.status === 'downloaded'
+                          ? `Update v${updateState.availableVersion} Ready to Install`
+                          : `Update v${updateState.availableVersion} Available`}
+                      </div>
+                      <div className="topbar__notif-sub">
+                        {updateState?.status === 'downloaded'
+                          ? 'Click to install update and restart'
+                          : 'Open Settings to download and install'}
+                      </div>
+                    </div>
+                  </button>
+                )}
+
+                {hasSyncAlert && (
+                  <button
+                    type="button"
+                    className="topbar__notif-item"
+                    onClick={() => {
+                      setNotifOpen(false);
+                      navigate('/admin/settings');
+                    }}
+                  >
+                    <span className="topbar__notif-icon topbar__notif-icon--info">
+                      <HiOutlineCloud size={16} />
+                    </span>
+                    <div className="topbar__notif-content">
+                      <div className="topbar__notif-title">
+                        {pendingSyncCount} Offline Change{pendingSyncCount > 1 ? 's' : ''} Queued
+                      </div>
+                      <div className="topbar__notif-sub">
+                        Will auto-sync to Cloud when online
+                      </div>
+                    </div>
+                  </button>
+                )}
+
+                {loadingNotif && totalNotifications === 0 ? (
+                  <div className="topbar__notif-empty">Loading notifications...</div>
+                ) : totalNotifications === 0 ? (
+                  <div className="topbar__notif-empty">
+                    <HiOutlineCheckCircle size={20} style={{ color: '#16a34a' }} />
+                    <span>All caught up — no alerts</span>
+                  </div>
+                ) : (
+                  lowStockItems.slice(0, 10).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className="topbar__notif-item"
+                      onClick={() => {
+                        setNotifOpen(false);
+                        navigate('/admin/products');
+                      }}
+                    >
+                      <span className="topbar__notif-icon topbar__notif-icon--warn">
+                        <HiOutlineExclamation size={16} />
+                      </span>
+                      <div className="topbar__notif-content">
+                        <div className="topbar__notif-title">Low Stock: {item.productName}</div>
+                        <div className="topbar__notif-sub">
+                          Remaining: {item.currentStock} {item.unit || 'Nos'} (Threshold: {item.lowStockThreshold})
+                        </div>
+                      </div>
+                    </button>
+                  ))
+                )}
+              </div>
+
+              {lowStockItems.length > 0 && (
+                <button
+                  type="button"
+                  className="topbar__notif-footer"
+                  onClick={() => {
+                    setNotifOpen(false);
+                    navigate('/admin/products');
+                  }}
+                >
+                  View all {lowStockItems.length} low-stock product{lowStockItems.length > 1 ? 's' : ''}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
         <div className="topbar__avatar" id="user-avatar">
           <span>PV</span>
         </div>
