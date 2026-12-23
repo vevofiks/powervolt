@@ -971,11 +971,29 @@ const startAutoSyncWorker = (intervalMs = 30000) => {
   if (!isDesktopMode()) return;
   if (runtime.syncInterval) clearInterval(runtime.syncInterval);
 
+  let initialPullChecked = false;
+
   const runTick = async () => {
+    runtime.config = loadConfig();
     if (runtime.config.mode === 'local' || !runtime.config.cloudUrl) return;
     const online = await checkCloudReachable(true);
     if (online) {
       await flushPendingSync().catch(() => {});
+      if (!initialPullChecked) {
+        initialPullChecked = true;
+        try {
+          const local = await getLocalClient();
+          const [prodCount, invCount] = await Promise.all([
+            local.product.count(),
+            local.salesInvoice.count(),
+          ]);
+          if (prodCount === 0 && invCount === 0) {
+            await syncDatabases('cloud-to-local');
+          }
+        } catch {
+          // ignore initial pull errors
+        }
+      }
     }
   };
 

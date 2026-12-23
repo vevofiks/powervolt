@@ -41,6 +41,7 @@ const maskConnectionUrl = (url) => {
 };
 
 const VALID_MODES = new Set(['auto', 'local', 'cloud']);
+const DEFAULT_CLOUD_DATABASE_URL = 'postgresql://neondb_owner:npg_ACxH6MP1uGYZ@ep-wild-glade-apgbaxud.c-7.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require';
 
 const loadConfig = () => {
   const defaultLocalPath = getDefaultLocalDbPath();
@@ -67,7 +68,7 @@ const loadConfig = () => {
 
   const cloudUrl = typeof fileData.cloudUrl === 'string' && fileData.cloudUrl.trim()
     ? fileData.cloudUrl.trim()
-    : envCloudUrl;
+    : (envCloudUrl || DEFAULT_CLOUD_DATABASE_URL);
 
   // Default to 'auto' in desktop: online writes to BOTH (Cloud + Local), offline writes to Local + queues sync
   let mode = VALID_MODES.has(fileData.mode) ? fileData.mode : 'auto';
