@@ -64,8 +64,20 @@ const isConnectionError = (err) => {
   return /Can't reach database server|Connection terminated|Timed out|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|fetch failed|Server has closed the connection/i.test(msg);
 };
 
+const sanitizeCloudUrl = (raw) => {
+  if (!raw || typeof raw !== 'string') return '';
+  let s = raw.trim();
+  if (/^DATABASE_URL\s*=/i.test(s)) {
+    s = s.replace(/^DATABASE_URL\s*=\s*/i, '').trim();
+  }
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+    s = s.slice(1, -1).trim();
+  }
+  return s;
+};
+
 const getCloudClient = (overrideUrl) => {
-  const url = overrideUrl || runtime.config.cloudUrl || process.env.DATABASE_URL;
+  const url = sanitizeCloudUrl(overrideUrl || runtime.config.cloudUrl || process.env.DATABASE_URL);
   if (!url) {
     throw new Error('Cloud DATABASE_URL is not configured.');
   }
@@ -677,7 +689,7 @@ const testDbConnection = async (mode, cloudUrl) => {
     };
   }
 
-  const targetUrl = (cloudUrl || runtime.config.cloudUrl || '').trim();
+  const targetUrl = sanitizeCloudUrl(cloudUrl || runtime.config.cloudUrl || '');
   if (!targetUrl) {
     throw new Error('Cloud PostgreSQL URL is required.');
   }
@@ -702,15 +714,17 @@ const testDbConnection = async (mode, cloudUrl) => {
 
 const switchDbMode = async ({ mode, cloudUrl }) => {
   const targetMode = ['auto', 'local', 'cloud'].includes(mode) ? mode : 'auto';
-  const nextCloudUrl = cloudUrl !== undefined ? cloudUrl.trim() : runtime.config.cloudUrl;
+  const nextCloudUrl = cloudUrl !== undefined ? sanitizeCloudUrl(cloudUrl) : sanitizeCloudUrl(runtime.config.cloudUrl);
 
   if (targetMode === 'cloud') {
     await testDbConnection('cloud', nextCloudUrl);
   } else if (targetMode === 'local') {
     await testDbConnection('local');
-  } else if (nextCloudUrl) {
-    // In auto mode, probe cloud without failing if offline
+  } else {
     await testDbConnection('local');
+    if (nextCloudUrl) {
+      await testDbConnection('cloud', nextCloudUrl);
+    }
   }
 
   runtime.config = saveConfig({
@@ -725,6 +739,9 @@ const switchDbMode = async ({ mode, cloudUrl }) => {
     const online = await checkCloudReachable(true);
     if (online) {
       await flushPendingSync();
+      if (targetMode === 'auto') {
+        await syncDatabases('cloud-to-local');
+      }
     }
   }
 

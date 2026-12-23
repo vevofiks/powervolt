@@ -48,6 +48,7 @@ export default function Settings() {
   const [dbConfig, setDbConfig] = useState(null);
   const [selectedMode, setSelectedMode] = useState('auto');
   const [cloudUrlInput, setCloudUrlInput] = useState('');
+  const [showCloudUrl, setShowCloudUrl] = useState(false);
   const [dbTesting, setDbTesting] = useState(false);
   const [dbSwitching, setDbSwitching] = useState(false);
   const [dbFlushing, setDbFlushing] = useState(false);
@@ -235,6 +236,9 @@ export default function Settings() {
   };
 
   const handleSwitchDb = async () => {
+    if (selectedMode !== 'local' && !dbConfig?.hasCloudUrl && !cloudUrlInput.trim()) {
+      return toast.error('Please paste your Cloud PostgreSQL Connection URL first');
+    }
     setDbSwitching(true);
     try {
       const payload = {
@@ -244,10 +248,10 @@ export default function Settings() {
       const res = await dbApi.switchMode(payload);
       setDbConfig(res.data);
       setCloudUrlInput('');
-      toast.success(res.message || 'Database mode updated');
+      toast.success(res.message || 'Database connected & synced');
       setTimeout(() => window.location.reload(), 500);
     } catch (err) {
-      toast.error(err.message || 'Failed to switch database mode');
+      toast.error(err.message || 'Failed to connect Cloud database. Check internet & URL.');
     } finally {
       setDbSwitching(false);
     }
@@ -416,6 +420,11 @@ export default function Settings() {
                         • {dbConfig.pendingSyncCount} change(s) queued to sync
                       </span>
                     )}
+                    {dbConfig.lastCloudError && dbConfig.effectiveStorage !== 'both' && dbConfig.mode !== 'local' && (
+                      <div style={{ marginTop: '4px', fontSize: '12px', color: '#b91c1c' }}>
+                        Cloud status: {dbConfig.lastCloudError}
+                      </div>
+                    )}
                   </div>
                   {dbConfig.pendingSyncCount > 0 && dbConfig.hasCloudUrl && (
                     <Button
@@ -523,13 +532,23 @@ export default function Settings() {
                 </div>
 
                 {selectedMode !== 'local' && (
-                  <Input
-                    label="Cloud PostgreSQL Connection URL (leave blank to keep existing)"
-                    type="password"
-                    placeholder={dbConfig.hasCloudUrl ? 'Configured (enter new URL to replace)' : 'postgresql://user:password@host/neondb?sslmode=require'}
-                    value={cloudUrlInput}
-                    onChange={(e) => setCloudUrlInput(e.target.value)}
-                  />
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <Input
+                      label="Cloud PostgreSQL Connection URL (leave blank to keep existing)"
+                      type={showCloudUrl ? 'text' : 'password'}
+                      placeholder={dbConfig.hasCloudUrl ? 'Configured (enter new URL to replace)' : 'postgresql://user:password@host/neondb?sslmode=require'}
+                      value={cloudUrlInput}
+                      onChange={(e) => setCloudUrlInput(e.target.value)}
+                    />
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#4b5563', cursor: 'pointer', width: 'fit-content' }}>
+                      <input
+                        type="checkbox"
+                        checked={showCloudUrl}
+                        onChange={(e) => setShowCloudUrl(e.target.checked)}
+                      />
+                      Show pasted URL
+                    </label>
+                  </div>
                 )}
 
                 <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>

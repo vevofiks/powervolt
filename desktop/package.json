@@ -1,6 +1,6 @@
 {
   "name": "powervolt-desktop",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Power Volt Business Management Desktop Software",
   "main": "main.js",
   "private": true,
