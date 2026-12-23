@@ -5,6 +5,7 @@ const authMiddleware = require('../middlewares/auth');
 router.use('/auth', require('./auth.routes'));
 router.use('/health', require('./health.routes'));
 router.use('/db', require('./db.routes'));
+router.use('/print-preview', require('./print.routes'));
 
 // ─── Protected Business Routes ────────────────────────────────
 router.use('/dashboard', authMiddleware, require('./dashboard.routes'));

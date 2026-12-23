@@ -27,9 +27,10 @@ function getBillToName(element) {
   return name;
 }
 
-function collectDocumentStyles() {
+function collectDocumentStyles({ includeAllStyles = false } = {}) {
   const links = [...document.querySelectorAll('link[rel="stylesheet"]')]
     .filter((link) => {
+      if (includeAllStyles) return true;
       const href = link.href || '';
       return !/(Reports|Salary|Login|Sidebar|WorkSite|AccountStatement|Landing)/i.test(href);
     })
@@ -85,45 +86,26 @@ function refreshPrintBody(doc, sourceElement) {
   doc.body.innerHTML = sourceElement.outerHTML;
 }
 
-/** Print invoice in an isolated frame so SPA layout does not produce blank PDFs. */
-export function printDocument({ fileName } = {}) {
-  const element = PRINT_TARGETS.map((selector) => document.querySelector(selector)).find(Boolean);
-  const printTitle = sanitizeFileName(fileName || getBillToName(element));
+export function buildPrintableHtml({ fileName } = {}) {
+  const invoiceElement = PRINT_TARGETS.map((selector) => document.querySelector(selector)).find(Boolean);
+  const fallbackElement = document.querySelector('.page-wrapper, .worker-details-page, .main-content') || document.body;
+  const targetElement = invoiceElement || fallbackElement;
+  const printTitle = sanitizeFileName(fileName || getBillToName(invoiceElement));
+  const styles = collectDocumentStyles({ includeAllStyles: !invoiceElement });
 
-  if (!element) {
-    const originalTitle = document.title;
-    document.title = printTitle;
-    const restoreTitle = () => {
-      document.title = originalTitle;
-      window.removeEventListener('afterprint', restoreTitle);
-    };
-    window.addEventListener('afterprint', restoreTitle);
-    window.print();
-    return;
+  // Remove interactive no-print controls when building isolated printable HTML for non-invoice pages
+  let bodyMarkup = targetElement.outerHTML;
+  if (!invoiceElement) {
+    const clone = targetElement.cloneNode(true);
+    clone.querySelectorAll('.no-print').forEach((el) => el.remove());
+    bodyMarkup = clone.outerHTML;
   }
 
-  const iframe = document.createElement('iframe');
-  iframe.setAttribute('aria-hidden', 'true');
-  Object.assign(iframe.style, {
-    position: 'fixed',
-    right: '0',
-    bottom: '0',
-    width: '0',
-    height: '0',
-    border: '0',
-  });
-
-  document.body.appendChild(iframe);
-
-  const frameWindow = iframe.contentWindow;
-  const doc = frameWindow.document;
-  const styles = collectDocumentStyles();
-
-  doc.open();
-  doc.write(`<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html>
   <head>
     <meta charset="utf-8" />
+    <base href="${window.location.origin}/" />
     <title>${escapeHtml(printTitle)}</title>
     ${styles}
     <style>
@@ -139,6 +121,7 @@ export function printDocument({ fileName } = {}) {
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
+      .no-print { display: none !important; }
       .invoice-outer-border {
         -webkit-box-decoration-break: clone;
         box-decoration-break: clone;
@@ -168,8 +151,62 @@ export function printDocument({ fileName } = {}) {
       }
     </style>
   </head>
-  <body>${element.outerHTML}</body>
-</html>`);
+  <body>${bodyMarkup}</body>
+</html>`;
+
+  return { html, printTitle, hasInvoiceContainer: Boolean(invoiceElement), element: targetElement };
+}
+
+export async function saveDocumentAsPdf({ fileName } = {}) {
+  const { html, printTitle } = buildPrintableHtml({ fileName });
+  if (window.powervoltDesktop?.savePdf) {
+    return await window.powervoltDesktop.savePdf({ html, fileName: printTitle });
+  }
+  printDocument({ fileName: printTitle });
+  return null;
+}
+
+/** Print invoice in an isolated frame (Web) or native Print & PDF Preview window (Desktop). */
+export function printDocument({ fileName } = {}) {
+  const { html, printTitle, hasInvoiceContainer, element } = buildPrintableHtml({ fileName });
+
+  if (window.powervoltDesktop?.openPrintPreview) {
+    window.powervoltDesktop.openPrintPreview({ html, fileName: printTitle }).catch(() => {
+      window.print();
+    });
+    return;
+  }
+
+  if (!hasInvoiceContainer || !element) {
+    const originalTitle = document.title;
+    document.title = printTitle;
+    const restoreTitle = () => {
+      document.title = originalTitle;
+      window.removeEventListener('afterprint', restoreTitle);
+    };
+    window.addEventListener('afterprint', restoreTitle);
+    window.print();
+    return;
+  }
+
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  Object.assign(iframe.style, {
+    position: 'fixed',
+    right: '0',
+    bottom: '0',
+    width: '0',
+    height: '0',
+    border: '0',
+  });
+
+  document.body.appendChild(iframe);
+
+  const frameWindow = iframe.contentWindow;
+  const doc = frameWindow.document;
+
+  doc.open();
+  doc.write(html);
   doc.close();
 
   const cleanup = () => {

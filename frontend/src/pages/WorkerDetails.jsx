@@ -10,6 +10,7 @@ import { salaryApi } from '../api/salary';
 import { workerApi } from '../api/workers';
 import { formatCurrency } from '../utils/formatCurrency';
 import { formatDate } from '../utils/formatDate';
+import { printDocument } from '../utils/printDocument';
 import { HiOutlineArrowLeft, HiOutlinePrinter } from 'react-icons/hi';
 import './WorkerDetails.css';
 
@@ -62,7 +63,7 @@ export default function WorkerDetails() {
         actionIcon={HiOutlineArrowLeft}
         onAction={() => navigate('/admin/workers')}
       >
-        <Button variant="secondary" icon={HiOutlinePrinter} onClick={() => window.print()}>Print Ledger</Button>
+        <Button variant="secondary" icon={HiOutlinePrinter} onClick={() => printDocument({ fileName: `${worker.name}-Ledger` })}>Print Ledger</Button>
       </PageHeader>
 
       <div className="stats-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>

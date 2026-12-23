@@ -8,6 +8,9 @@ contextBridge.exposeInMainWorld('powervoltDesktop', {
   downloadUpdate: () => ipcRenderer.invoke('powervolt:download-update'),
   installUpdate: () => ipcRenderer.invoke('powervolt:install-update'),
   openBackupsFolder: () => ipcRenderer.invoke('powervolt:open-backups-folder'),
+  openPrintPreview: (payload) => ipcRenderer.invoke('powervolt:open-print-preview', payload),
+  savePdf: (payload) => ipcRenderer.invoke('powervolt:save-pdf', payload),
+  printCurrentWindow: () => ipcRenderer.invoke('powervolt:print-current-window'),
   onUpdateStatus: (callback) => {
     const handler = (_event, payload) => callback(payload);
     ipcRenderer.on('powervolt:update-status', handler);

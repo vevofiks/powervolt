@@ -1,6 +1,6 @@
 const path = require('path');
 const fs = require('fs');
-const { app, BrowserWindow, ipcMain, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, dialog } = require('electron');
 const { autoUpdater } = require('electron-updater');
 
 let mainWindow = null;
@@ -172,6 +172,114 @@ const registerIpcHandlers = () => {
     fs.mkdirSync(backupsDir, { recursive: true });
     shell.openPath(backupsDir);
     return backupsDir;
+  });
+
+  ipcMain.handle('powervolt:open-print-preview', async (_event, payload = {}) => {
+    const { backendDir, iconPath } = resolvePaths();
+    const printRoutes = require(path.join(backendDir, 'src', 'routes', 'print.routes.js'));
+    const jobId = printRoutes.registerPrintJob({
+      html: payload.html || '',
+      fileName: payload.fileName || 'Document',
+    });
+
+    const previewWin = new BrowserWindow({
+      width: 940,
+      height: 920,
+      minWidth: 760,
+      minHeight: 600,
+      title: `Print & PDF Preview — ${payload.fileName || 'Document'}`,
+      parent: mainWindow || undefined,
+      autoHideMenuBar: true,
+      ...(fs.existsSync(iconPath) ? { icon: iconPath } : {}),
+      webPreferences: {
+        preload: path.join(__dirname, 'preload.js'),
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+
+    Menu.setApplicationMenu(null);
+    await previewWin.loadURL(`http://127.0.0.1:${serverPort}/api/print-preview/${jobId}`);
+    return { ok: true, jobId };
+  });
+
+  ipcMain.handle('powervolt:save-pdf', async (event, payload = {}) => {
+    const { backendDir } = resolvePaths();
+    const printRoutes = require(path.join(backendDir, 'src', 'routes', 'print.routes.js'));
+
+    let jobId = payload.jobId;
+    if (!jobId && payload.html) {
+      jobId = printRoutes.registerPrintJob({
+        html: payload.html,
+        fileName: payload.fileName || 'Document',
+      });
+    }
+
+    if (!jobId) {
+      throw new Error('No printable content provided');
+    }
+
+    const safeName = String(payload.fileName || 'Invoice')
+      .replace(/[/\\:*?"<>|]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim() || 'Invoice';
+
+    const parentWin = BrowserWindow.fromWebContents(event.sender) || mainWindow;
+    const { canceled, filePath } = await dialog.showSaveDialog(parentWin, {
+      title: 'Save as PDF',
+      defaultPath: path.join(app.getPath('documents'), `${safeName}.pdf`),
+      filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
+    });
+
+    if (canceled || !filePath) {
+      return { canceled: true };
+    }
+
+    const pdfWin = new BrowserWindow({
+      width: 794,
+      height: 1123,
+      show: false,
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+
+    try {
+      await pdfWin.loadURL(`http://127.0.0.1:${serverPort}/api/print-preview/${jobId}?raw=1`);
+      await pdfWin.webContents.executeJavaScript(`
+        (async () => {
+          if (document.fonts && document.fonts.ready) {
+            await document.fonts.ready;
+          }
+          await Promise.all([...document.images].map(img => img.complete ? null : new Promise(r => { img.onload = r; img.onerror = r; })));
+        })();
+      `);
+      await new Promise((r) => setTimeout(r, 150));
+
+      const pdfBuffer = await pdfWin.webContents.printToPDF({
+        printBackground: true,
+        pageSize: 'A4',
+        margins: { marginType: 'none' },
+      });
+
+      fs.writeFileSync(filePath, pdfBuffer);
+      shell.openPath(filePath);
+      return { ok: true, filePath };
+    } finally {
+      if (!pdfWin.isDestroyed()) pdfWin.destroy();
+    }
+  });
+
+  ipcMain.handle('powervolt:print-current-window', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win) return false;
+    win.webContents.print({ printBackground: true }, (success, failureReason) => {
+      if (!success && failureReason && failureReason !== 'cancelled') {
+        console.error('[PRINT] Failed:', failureReason);
+      }
+    });
+    return true;
   });
 
   ipcMain.handle('powervolt:install-update', () => {

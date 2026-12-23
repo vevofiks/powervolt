@@ -9,6 +9,7 @@ import Button from '../components/ui/Button';
 import LoadingSkeleton from '../components/ui/LoadingSkeleton';
 import CustomerForm from '../components/customers/CustomerForm';
 import { customerApi } from '../api/customers';
+import { printDocument } from '../utils/printDocument';
 import { HiOutlinePlus, HiOutlinePencil, HiOutlineTrash, HiOutlineEye, HiOutlineSearch, HiOutlineDownload } from 'react-icons/hi';
 
 export default function Customers() {
@@ -104,7 +105,7 @@ export default function Customers() {
         actionIcon={HiOutlinePlus}
         onAction={() => { setEditingCustomer(null); setIsModalOpen(true); }}
       >
-        <Button variant="secondary" icon={HiOutlineDownload} onClick={() => window.print()}>Export List</Button>
+        <Button variant="secondary" icon={HiOutlineDownload} onClick={() => printDocument({ fileName: 'Customers-List' })}>Export List</Button>
       </PageHeader>
 
       <div className="toolbar">

@@ -9,6 +9,7 @@ import Button from '../components/ui/Button';
 import LoadingSkeleton from '../components/ui/LoadingSkeleton';
 import VendorForm from '../components/vendors/VendorForm';
 import { vendorApi } from '../api/vendors';
+import { printDocument } from '../utils/printDocument';
 import { HiOutlinePlus, HiOutlinePencil, HiOutlineTrash, HiOutlineSearch, HiOutlineDownload } from 'react-icons/hi';
 
 export default function Vendors() {
@@ -99,7 +100,7 @@ export default function Vendors() {
         actionIcon={HiOutlinePlus}
         onAction={() => { setEditingVendor(null); setIsModalOpen(true); }}
       >
-        <Button variant="secondary" icon={HiOutlineDownload} onClick={() => window.print()}>Export</Button>
+        <Button variant="secondary" icon={HiOutlineDownload} onClick={() => printDocument({ fileName: 'Vendors-List' })}>Export</Button>
       </PageHeader>
 
       <div className="toolbar mb-4">

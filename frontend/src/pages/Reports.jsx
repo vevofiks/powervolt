@@ -5,6 +5,7 @@ import Button from '../components/ui/Button';
 import { reportApi } from '../api/reports';
 import { formatCurrency } from '../utils/formatCurrency';
 import { formatDate } from '../utils/formatDate';
+import { printDocument } from '../utils/printDocument';
 import { HiOutlineCube, HiOutlineCurrencyRupee, HiOutlineDownload, HiOutlineTag } from 'react-icons/hi';
 import './Reports.css';
 
@@ -393,7 +394,7 @@ export default function Reports() {
         subtitle="Analyze your business growth, GST positions, and inventory health"
         actionLabel="Export PDF"
         actionIcon={HiOutlineDownload}
-        onAction={() => window.print()}
+        onAction={() => printDocument({ fileName: `PowerVolt-Report-${activeTab}` })}
       />
 
       <div className="report-tabs">

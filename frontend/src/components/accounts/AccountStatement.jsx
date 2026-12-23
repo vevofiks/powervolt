@@ -8,6 +8,7 @@ import LoadingSkeleton from '../ui/LoadingSkeleton';
 import { accountApi } from '../../api/accounts';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate } from '../../utils/formatDate';
+import { printDocument } from '../../utils/printDocument';
 import { 
   HiOutlineDownload, 
   HiOutlinePrinter, 
@@ -55,7 +56,7 @@ export default function AccountStatement({ accountId }) {
   }, [fetchStatement]);
 
   const handlePrint = () => {
-    window.print();
+    printDocument({ fileName: 'Account-Statement' });
   };
 
   const columns = [

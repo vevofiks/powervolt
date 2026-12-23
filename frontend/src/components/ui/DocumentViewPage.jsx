@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import PageHeader from './PageHeader';
 import Card from './Card';
 import LoadingSkeleton from './LoadingSkeleton';
 import Button from './Button';
-import { HiOutlinePrinter, HiOutlineArrowLeft, HiOutlineTrash, HiOutlinePencil } from 'react-icons/hi';
+import toast from 'react-hot-toast';
+import { saveDocumentAsPdf } from '../../utils/printDocument';
+import { HiOutlinePrinter, HiOutlineArrowLeft, HiOutlineTrash, HiOutlinePencil, HiOutlineDownload } from 'react-icons/hi';
 
 export default function DocumentViewPage({
   loading,
@@ -20,6 +23,23 @@ export default function DocumentViewPage({
   extraActions,
   children,
 }) {
+  const [savingPdf, setSavingPdf] = useState(false);
+  const isDesktop = typeof window !== 'undefined' && Boolean(window.powervoltDesktop?.savePdf);
+
+  const handleSavePdf = async () => {
+    setSavingPdf(true);
+    try {
+      const res = await saveDocumentAsPdf({ fileName: title });
+      if (res?.ok) {
+        toast.success('PDF saved successfully');
+      }
+    } catch (err) {
+      toast.error(err?.message || 'Failed to save PDF');
+    } finally {
+      setSavingPdf(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="page-wrapper">
@@ -42,6 +62,16 @@ export default function DocumentViewPage({
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             {onPrint && (
               <Button icon={HiOutlinePrinter} onClick={onPrint}>{printLabel}</Button>
+            )}
+            {onPrint && isDesktop && (
+              <Button
+                variant="secondary"
+                icon={HiOutlineDownload}
+                onClick={handleSavePdf}
+                loading={savingPdf}
+              >
+                Save PDF
+              </Button>
             )}
             {onEdit && (
               <Button variant="secondary" icon={HiOutlinePencil} onClick={onEdit}>{editLabel}</Button>
